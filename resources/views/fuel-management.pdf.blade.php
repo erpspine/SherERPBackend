@@ -159,6 +159,41 @@
             color: #b91c1c;
             font-weight: 700;
         }
+
+        .detail-block {
+            margin-top: 12px;
+            page-break-inside: avoid;
+        }
+
+        .detail-heading {
+            padding: 6px 9px;
+            background: #e9f7f4;
+            border: 1px solid #a9ddd2;
+            border-left: 4px solid #32595a;
+            color: #32595a;
+            font-size: 9px;
+            font-weight: 700;
+        }
+
+        .detail-table {
+            width: 100%;
+            margin-top: 4px;
+            border-collapse: collapse;
+            font-size: 7px;
+        }
+
+        .detail-table th,
+        .detail-table td {
+            border: 1px solid #c0c0c0;
+            padding: 3px 4px;
+            vertical-align: top;
+        }
+
+        .detail-table th {
+            background: #f4efe3;
+            color: #32595a;
+            text-align: left;
+        }
     </style>
 </head>
 
@@ -199,7 +234,7 @@
                             'Consumed litres' => $summary['litres'],
                             'Total KM' => $summary['km'],
                             'Daily average' => $summary['daily_average'] !== null ? $summary['daily_average'] . ' km/day' : null,
-                            'Total deductions' => $summary['deductions'],
+                            'Total deductions (exclusive of waiver)' => $summary['deductions'],
                         ] as $label => $value)
                             <td>
                                 <div class="label">{{ $label }}</div>
@@ -249,6 +284,28 @@
                     @endforelse
                 </tbody>
             </table>
+            @if ($detailed && !empty($detailedRows))
+                <div class="section-title">EXPANDED TRIP DETAILS</div>
+                @foreach ($detailedRows as $detail)
+                    <div class="detail-block">
+                        <div class="detail-heading">{{ is_array($detail['vehicle'] ?? null) ? ($detail['vehicle']['plate_no'] ?? '—') : ($detail['vehicle'] ?? '—') }} · {{ \Carbon\Carbon::parse($detail['month'] . '-01')->format('m/Y') }} · {{ count($detail['trips']) }} trips</div>
+                        <table class="detail-table">
+                            <thead>
+                                <tr>
+                                    <th>Safari / Booking</th><th>Driver</th><th>Trip dates</th><th>Refill date</th><th>Days</th><th>Start KM</th><th>End KM</th><th>KM done</th><th>Beginning L</th><th>End L</th><th>Extra L</th><th>Consumed L</th><th>Average km/L</th><th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($detail['trips'] as $trip)
+                                    <tr>
+                                        <td>{{ $trip['trip'] }}</td><td>{{ $trip['driver'] }}</td><td>{{ $displayDate($trip['trip_start']) ?: '—' }} - {{ $displayDate($trip['trip_end']) ?: '—' }}</td><td>{{ $displayDate($trip['refill_date']) ?: '—' }}</td><td>{{ $trip['days'] ?? '—' }}</td><td>{{ $trip['start_km'] ?? '—' }}</td><td>{{ $trip['end_km'] ?? '—' }}</td><td>{{ $trip['km_done'] ?? '—' }}</td><td>{{ $trip['beginning_litres'] ?? '—' }}</td><td>{{ $trip['end_litres'] ?? '—' }}</td><td>{{ $trip['extra_litres'] ?? '—' }}</td><td>{{ $trip['consumed_litres'] ?? '—' }}</td><td>{{ $trip['average'] ?? '—' }}</td><td>{{ $trip['status'] }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endforeach
+            @endif
         </div>
     </div>
 </body>

@@ -4,8 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Client;
+use App\Models\Setting;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\Response;
 
 class ClientController extends Controller
 {
@@ -20,6 +24,34 @@ class ClientController extends Controller
             'message' => 'Clients fetched successfully.',
             'clients' => $clients->map(fn(Client $client): array => $this->transform($client))->values(),
         ]);
+    }
+
+    public function exportPdf(Request $request): Response
+    {
+        $search = trim((string) $request->query('search', ''));
+        $query = Client::query()
+            ->selectRaw('clients.*, (SELECT COUNT(*) FROM quotations INNER JOIN leads ON leads.id = quotations.lead_id WHERE leads.agent_email = clients.email) AS quotations_count')
+            ->latest('clients.id');
+
+        if ($search !== '') {
+            $query->where(function ($builder) use ($search): void {
+                foreach (['name', 'company', 'phone', 'email', 'address'] as $column) {
+                    $builder->orWhere($column, 'like', '%' . $search . '%');
+                }
+            });
+        }
+
+        $rows = $query->get()->map(fn (Client $client): array => $this->transform($client))->values();
+
+        $pdf = Pdf::loadView('clients.list-pdf', [
+            'rows' => $rows,
+            'company' => $this->getCompanyPayload(),
+            'logoDataUri' => $this->resolveLogoDataUri(),
+            'generatedAt' => now()->format('Y-m-d H:i:s'),
+            'searchTerm' => $search,
+        ])->setPaper('a4', 'landscape');
+
+        return $pdf->download('clients-report.pdf');
     }
 
     public function show(Client $client): JsonResponse
@@ -94,6 +126,38 @@ class ClientController extends Controller
             'totalQuotations' => (int) ($client->quotations_count ?? 0),
             'createdAt'       => $client->created_at?->toIso8601String(),
             'updatedAt'       => $client->updated_at?->toIso8601String(),
+        ];
+    }
+
+    private function resolveLogoDataUri(): ?string
+    {
+        $logoPath = Setting::get('logo');
+
+        if (! is_string($logoPath) || $logoPath === '' || ! Storage::disk('public')->exists($logoPath)) {
+            return null;
+        }
+
+        $contents = Storage::disk('public')->get($logoPath);
+        $extension = strtolower(pathinfo($logoPath, PATHINFO_EXTENSION));
+        $mime = match ($extension) {
+            'jpg', 'jpeg' => 'image/jpeg',
+            'gif' => 'image/gif',
+            'webp' => 'image/webp',
+            default => 'image/png',
+        };
+
+        return 'data:' . $mime . ';base64,' . base64_encode($contents);
+    }
+
+    /** @return array<string, mixed> */
+    private function getCompanyPayload(): array
+    {
+        return [
+            'name' => Setting::get('company_name', config('app.name')),
+            'email' => Setting::get('company_email'),
+            'phone' => Setting::get('company_phone'),
+            'address' => Setting::get('company_address'),
+            'tax_registration_number' => Setting::get('tax_registration_number'),
         ];
     }
 }

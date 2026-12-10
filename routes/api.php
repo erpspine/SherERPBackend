@@ -68,6 +68,7 @@ Route::middleware(['auth:sanctum', 'audit.mutations', 'restrict.deletes'])->grou
     Route::post('/change-password', [UserController::class, 'changePassword']);
 
     Route::get('/clients', [ClientController::class, 'index'])->middleware('permission:clients.view');
+    Route::get('/clients/export/pdf', [ClientController::class, 'exportPdf'])->middleware('permission:clients.view');
     Route::get('/clients/{client}', [ClientController::class, 'show'])->middleware('permission:clients.view');
     Route::post('/clients', [ClientController::class, 'store'])->middleware('permission:clients.create');
     Route::put('/clients/{client}', [ClientController::class, 'update'])->middleware('permission:clients.update');
